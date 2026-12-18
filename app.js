@@ -502,22 +502,26 @@
 
     if (p.ready && m.verdict) {
       var side = '';
-      if (p.captain && p.captain.pick) {
-        side += inset('Captain for gameweek ' + n(p.gameweek), p.captain.pick.name,
-          p.captain.pick.why || p.captain.reason || '', '',
-          p.captain.pick.team ? 'kit:' + p.captain.pick.team : '');
-      }
+      /* The captain is the first column of the strip below. Showing him as an
+         inset here as well put the same player on the screen twice, with the
+         same shirt, a few centimetres apart. The strip keeps him. */
       if (a.stakes && a.stakes.message) {
         side += '<div style="margin-top:14px">' +
           inset('What is at stake', a.stakes.division || '', a.stakes.message) + '</div>';
       }
+      /* The duel leads, because it is the sentence. m.verdict says the same
+         thing in words and is dropped here rather than printed beside its own
+         picture; m.detail stays, because what happens to the match if the
+         duel goes the wrong way is the one thing the shirts cannot show. */
+      var du = duel(m);
       body += sec('Gameweek ' + n(p.gameweek) + ', what the forecast says',
-        '<div class="two"><div>' +
-          '<h3>' + esc(m.verdict) + '</h3>' +
-          (m.detail ? '<p>' + esc(m.detail) + '</p>' : '') +
+        (du || '<h3>' + esc(m.verdict) + '</h3>') +
+        '<div class="two" style="margin-top:22px"><div>' +
+          (m.detail ? '<p class="du-d">' + esc(m.detail) + '</p>' : '') +
           (m.sharedCount ? '<p class="tiny" style="margin-top:12px">You both own ' + n(m.sharedCount) +
             ' players worth ' + n(m.sharedXp) + ' forecast points, which cancel out.</p>' : '') +
-        '</div><div>' + side + '</div></div>');
+        '</div><div>' + side + '</div></div>' +
+        gameweekStrip(p));
     }
 
     var mine2 = s.leagues || [];
@@ -529,11 +533,120 @@
     return { band: band, body: body, title: 'Home' };
   }
 
+  /* ── the gameweek, in shirts ──────────────────────────────────────
+     A manager does not read "it comes down to the forwards: Evanilson
+     against Calvert-Lewin" and picture anything. Two shirts facing each
+     other with a v between them IS the sentence, and it reads in the time
+     it takes to glance. The prose stays only where it says something the
+     picture cannot - what happens to the match if the duel goes the wrong
+     way. The server already pairs duels by position (see buildMatch), so
+     the screen never invents a forward-against-defender match-up. */
+
+  var POS_WORD = { 1: 'Goalkeepers', 2: 'Defenders', 3: 'Midfielders', 4: 'Forwards' };
+
+  function duelSide(x, mine) {
+    if (!x) {
+      return '<div class="du-s' + (mine ? ' me' : '') + ' empty">' +
+        '<div class="du-k"></div><div class="du-n">Nobody</div>' +
+        '<div class="du-f">No player of their own here</div></div>';
+    }
+    return '<div class="du-s' + (mine ? ' me' : '') + '">' +
+      '<div class="du-k">' + kit(x.team, 62) +
+        (x.captain ? '<span class="du-c">C</span>' : '') + '</div>' +
+      '<div class="du-n">' + esc(x.name) + '</div>' +
+      '<div class="du-f">' + esc(x.fixture || '') + '</div>' +
+      '<div class="du-x">' + n(x.xp) + '</div></div>';
+  }
+
+  function duel(m) {
+    var d = (m.duels || [])[0];
+    if (!d || (!d[0] && !d[1])) return '';
+    var pos = (d[0] || d[1] || {}).pos;
+    return '<div class="duel">' +
+      '<div class="du-h">' + esc(POS_WORD[pos] || 'The duel') + '</div>' +
+      '<div class="du-r">' + duelSide(d[0], true) +
+        '<div class="du-v">v</div>' + duelSide(d[1], false) + '</div></div>';
+  }
+
+  /* One player, named by his shirt rather than by a sentence. Used for every
+     small module on Home so they read as one family. */
+  function pick(team, name, note, figure, tone) {
+    return '<div class="pk">' + kit(team, 34) +
+      '<div class="pk-t"><div class="pk-n">' + esc(name) + '</div>' +
+      (note ? '<div class="pk-s">' + esc(note) + '</div>' : '') + '</div>' +
+      (has(figure) ? '<div class="pk-x' + (tone ? ' ' + tone : '') + '">' + esc(figure) + '</div>' : '') +
+      '</div>';
+  }
+
+  function gameweekStrip(p) {
+    var cols = [];
+    var c = p.captain || {};
+
+    if (c.pick && c.pick.name) {
+      cols.push(['Top pick', pick(c.pick.team, c.pick.name,
+        c.pick.fixture || 'Captain', n(c.pick.xp), 'good') +
+        ((c.pick.why || c.reason)
+          ? '<p class="gs-w">' + esc(c.pick.why || c.reason) + '</p>' : '')]);
+    }
+
+    var mv = (p.transfers || {}).best;
+    if (mv && mv.out && mv.in) {
+      cols.push([(p.transfers.hitLabel || 'The move'),
+        '<div class="swap">' +
+          '<div class="sw-s out">' + kit(mv.out.team, 30) +
+            '<div class="sw-n">' + esc(mv.out.name) + '</div></div>' +
+          '<div class="sw-a"></div>' +
+          '<div class="sw-s in">' + kit(mv.in.team, 30) +
+            '<div class="sw-n">' + esc(mv.in.name) + '</div></div>' +
+        '</div>']);
+    }
+
+    var run = ((p.squad || {}).fixtureRun || {}).hardest || [];
+    if (run.length) {
+      cols.push(['Hardest runs', run.slice(0, 3).map(function (x) {
+        return pick(x.team, x.name, '', Number(x.avg).toFixed(1), 'hard');
+      }).join('')]);
+    }
+
+    if (!cols.length) return '';
+    return '<div class="gstrip">' + cols.map(function (col) {
+      return '<div class="gs-c">' + lbl(col[0]) + col[1] + '</div>';
+    }).join('') + '</div>';
+  }
+
   /**
    * One competition. "1st of 9" is a single fact so it is a single object, and
    * the score carries the name of its own unit — captain points and green
    * arrows sharing a column headed "Points" is what made this page unreadable.
    */
+  /* Twenty-three competitions in one flat list is a spreadsheet. Split by
+     how the manager is actually doing, so the page answers "where am I
+     winning" before it answers "what am I in". The runs are ordered best
+     first, which is also the order somebody reads them in. */
+  function standingGroups(rows) {
+    var g = { lead: [], good: [], mid: [], bad: [] };
+    rows.forEach(function (l) {
+      var place = has(l.tablePosition) ? l.tablePosition : l.position;
+      var of = has(l.tableTotal) ? l.tableTotal : l.total;
+      if (!has(place) || !has(of) || Number(of) < 2) { g.mid.push(l); return; }
+      var r = Number(place) / Number(of);
+      if (Number(place) === 1) g.lead.push(l);
+      else if (r <= 0.34) g.good.push(l);
+      else if (r >= 0.75) g.bad.push(l);
+      else g.mid.push(l);
+    });
+    var out = '';
+    [['lead', 'Leading'], ['good', 'In the places'],
+     ['mid', 'Mid table'], ['bad', 'Work to do']].forEach(function (pair) {
+      var set = g[pair[0]];
+      if (!set.length) return;
+      out += '<div class="grp"><div class="grp-h">' + esc(pair[1]) +
+        '<span>' + set.length + '</span></div>' +
+        set.map(leagueRow).join('') + '</div>';
+    });
+    return out;
+  }
+
   function leagueRow(l) {
     var place = has(l.tablePosition) ? l.tablePosition : l.position;
     var of = has(l.tableTotal) ? l.tableTotal : l.total;
@@ -560,11 +673,25 @@
       '</div>';
     }
 
+    /* A rank rail, not just "3rd of 12".
+       Third of twelve and third of three read almost identically in a list,
+       and one of them is last. The rail is a track the width of the field
+       with a marker at your place on it, so being last in a three-man
+       competition looks like being last. */
+    var rail = '';
+    if (has(place) && has(of) && Number(of) > 1) {
+      var pc = ((Number(place) - 1) / (Number(of) - 1)) * 100;
+      var band = Number(place) === 1 ? 'gold'
+        : (Number(place) / Number(of) <= 0.34 ? 'good'
+        : (Number(place) / Number(of) >= 0.75 ? 'bad' : ''));
+      rail = '<div class="rail-t ' + band + '"><i style="left:' + pc.toFixed(1) + '%"></i></div>';
+    }
+
     return '<div class="lg' + (board ? ' has-board' : '') + '">' +
       '<div class="place' + (Number(place) === 1 ? ' lead' : '') + '">' + ordinal(place) +
       '<small>of ' + n(of) + '</small>' + delta + '</div>' +
       '<div class="nm">' + esc(l.name) +
-      (l.division ? '<em>' + esc(l.division) + ' division</em>' : '') + '</div>' +
+      (l.division ? '<em>' + esc(l.division) + ' division</em>' : '') + rail + '</div>' +
       board +
       '<div class="score"><b>' + n(pts) + '</b><span>' + esc(unit) + '</span></div>' +
       '</div>';
@@ -729,7 +856,7 @@
           : 'One opponent a week');
     }
     if (own.length) {
-      body += sec('Clashd competitions', own.map(leagueRow).join(''),
+      body += sec('Clashd competitions', standingGroups(own),
         leading ? 'Leading ' + leading + ' of ' + own.length : 'Free to play, always');
     }
 
