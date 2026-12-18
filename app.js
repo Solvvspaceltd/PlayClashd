@@ -59,12 +59,32 @@
       return '<i class="' + k + '">' + esc(r) + '</i>';
     }).join('') + '</div>';
   }
+  /* A sidebar block.
+     One device per kind of block, never shared, because a page where every
+     block is a tinted box with a coloured edge has no hierarchy at all - the
+     boxes cancel each other out, and that edge-on-a-rounded-box is the single
+     most recognisable shape in generated templates.
+
+       default        bare type. No box, no tint, no rule.
+       kind 'hero'    turf panel, light type. One per screen, never two.
+       kind 'kit:XXX' the club shirt marks it. Only for a block about a player.
+
+     Nothing else in the app may use these three. Statements carry a short rule
+     beneath them, system notices carry a flat tint, and scores carry the dark
+     slab - see app.css. */
   function inset(label, head, body, meta, kind) {
-    return '<div class="inset' + (kind ? ' ' + kind : '') + '">' + lbl(label) +
-      '<h4 style="margin-top:6px">' + esc(head) + '</h4>' +
-      (body ? '<p>' + esc(body) + '</p>' : '') +
-      (meta ? '<div class="meta">' + meta + '</div>' : '') + '</div>';
+    kind = kind || '';
+    var team = kind.indexOf('kit:') === 0 ? kind.slice(4) : '';
+    var cls = 'inset' + (kind === 'hero' ? ' hero' : '') + (team ? ' has-kit' : '');
+    return '<div class="' + cls + '">' +
+      (team ? kit(team, 32) : '') +
+      '<div class="inset-t">' + lbl(label) +
+        (head ? '<h4>' + esc(head) + '</h4>' : '') +
+        (body ? '<p>' + esc(body) + '</p>' : '') +
+        (meta ? '<div class="meta">' + esc(meta) + '</div>' : '') +
+      '</div></div>';
   }
+
   function chart(items, avg) {
     if (!items.length) return '';
     var vals = items.map(function (x) { return Number(x.v) || 0; });
@@ -75,9 +95,14 @@
       return '<div class="c"><div class="v" style="bottom:calc(' + pc.toFixed(1) + '% + 5px)">' + n(x.v) + '</div>' +
         '<i class="' + cls.trim() + '" style="height:' + pc.toFixed(1) + '%"></i></div>';
     }).join('');
-    var line = has(avg) ? '<div class="avg" style="bottom:' + ((Number(avg) / max) * 86).toFixed(1) +
-      '%"><span>Average ' + n(avg) + '</span></div>' : '';
-    return '<div class="chart">' + line + '<div class="cols">' + cols + '</div></div>' +
+    // The average used to be labelled on the line itself at left:0, over the
+    // top of the first column's value - so a bar sitting near the average had
+    // its number half hidden behind the word AVERAGE. The line stays; its
+    // reading moves to a key above the plot, where nothing can collide.
+    var line = has(avg) ? '<div class="avg" style="bottom:' +
+      ((Number(avg) / max) * 86).toFixed(1) + '%"></div>' : '';
+    var key = has(avg) ? '<div class="chart-key"><i></i>Average ' + n(avg) + '</div>' : '';
+    return key + '<div class="chart">' + line + '<div class="cols">' + cols + '</div></div>' +
       '<div class="xax">' + items.map(function (x) { return '<span>' + esc(x.k) + '</span>'; }).join('') + '</div>';
   }
   function bandFigs(items) {
@@ -86,7 +111,21 @@
         '</div><div class="k">' + esc(f.k) + '</div></div>';
     }).join('') + '</div>';
   }
+  // One source for the deadline, so the clock and the tick never disagree.
+  // Order matters: the boot call first, the plan second (Analysis only), and
+  // the page constant last - it is a build-time fallback and goes stale.
+  function nextDeadline() {
+    var raw = (state.d.summary || {}).deadline ||
+              (state.d.plan || {}).deadline || window.CLASHD_DEADLINE;
+    if (!raw) return null;
+    var ms = new Date(raw).getTime();
+    if (!isFinite(ms) || ms - Date.now() <= 0) return null;
+    return ms;
+  }
   function clock() {
+    // No future deadline means no clock. A row of zeros reads as a broken app,
+    // and that is the first thing a new user would see.
+    if (nextDeadline() === null) return '';
     return '<div class="clock">' +
       '<div class="seg"><div class="k">Days</div><div class="v" id="cDays">—</div></div>' +
       '<div class="seg"><div class="k">Hrs</div><div class="v" id="cHrs">—</div></div>' +
@@ -155,6 +194,40 @@
     var out = '<span class="pips' + (warn ? ' warn' : '') + '">';
     for (var i = 0; i < cap; i++) out += '<i class="' + (i < lit ? 'on' : '') + '"></i>';
     return out + '</span>';
+  }
+
+  /* ── kits ────────────────────────────────────────────────────────
+     Ported from the app so a shirt looks the same on both. Club colours are
+     not licensable, which is what makes this the legal way to give a list of
+     names some football in it. { c: primary, t: text on primary, r: stripe } */
+  var CLUB_COLOURS = {
+    ARS:{c:'#EF0107',t:'#fff',r:'#FFFFFF'}, AVL:{c:'#95BFE5',t:'#4A0E2E',r:'#670E36'},
+    BOU:{c:'#DA291C',t:'#fff',r:'#000000'}, BRE:{c:'#E30613',t:'#fff',r:'#FFFFFF'},
+    BHA:{c:'#0057B8',t:'#fff',r:'#FFFFFF'}, BUR:{c:'#6C1D45',t:'#fff',r:'#99D6EA'},
+    CHE:{c:'#034694',t:'#fff',r:'#FFFFFF'}, CRY:{c:'#1B458F',t:'#fff',r:'#C4122E'},
+    EVE:{c:'#003399',t:'#fff',r:'#FFFFFF'}, FUL:{c:'#000000',t:'#fff',r:'#FFFFFF'},
+    IPS:{c:'#0000FF',t:'#fff',r:'#FFFFFF'}, LEE:{c:'#FFCD00',t:'#1D428A',r:'#1D428A'},
+    LEI:{c:'#003090',t:'#fff',r:'#FDBE11'}, LIV:{c:'#C8102E',t:'#fff',r:'#FFFFFF'},
+    MCI:{c:'#6CABDD',t:'#1C2C5B',r:'#FFFFFF'}, MUN:{c:'#DA291C',t:'#fff',r:'#FFFFFF'},
+    NEW:{c:'#241F20',t:'#fff',r:'#FFFFFF'}, NFO:{c:'#DD0000',t:'#fff',r:'#FFFFFF'},
+    SOU:{c:'#D71920',t:'#fff',r:'#FFFFFF'}, SUN:{c:'#EB172B',t:'#fff',r:'#FFFFFF'},
+    TOT:{c:'#132257',t:'#fff',r:'#FFFFFF'}, WHU:{c:'#7A263A',t:'#fff',r:'#7ACFEC'},
+    WOL:{c:'#FDB913',t:'#231F20',r:'#231F20'}
+  };
+  function kit(team, size) {
+    var cc = CLUB_COLOURS[String(team || '').toUpperCase()] || { c: '#0A5F2E', t: '#fff', r: '#fff' };
+    var w = size || 26, h = Math.round(w * 1.09);
+    return '<svg class="kit" width="' + w + '" height="' + h + '" viewBox="0 0 44 48" aria-hidden="true">' +
+      '<path d="M16 4 L9 7 L2 14 L8 21 L13 17 L13 45 L31 45 L31 17 L36 21 L42 14 L35 7 L28 4 C26 9 18 9 16 4 Z" fill="' + cc.c + '"/>' +
+      '<path d="M18 8 L18 45 L26 45 L26 8 Z" fill="' + (cc.r || cc.t) + '"/></svg>';
+  }
+
+  /* A player, the way the app lists one: kit, name, then the small print.
+     One helper so every list on the site identifies a player the same way. */
+  function who(name, sub, team) {
+    return '<span class="who">' + kit(team, 24) +
+      '<span class="who-t"><span class="nm">' + esc(name) + '</span>' +
+      (sub ? '<span class="sub">' + sub + '</span>' : '') + '</span></span>';
   }
 
   /* ── api ─────────────────────────────────────────────────────── */
@@ -240,6 +313,7 @@
       render();
       // Admin data is fetched after the first paint, and only for admins, so a
       // player's sign-in never waits on endpoints they cannot use anyway.
+      loadDivision();
       if (isAdmin()) {
         soft('/api/admin/stats').then(function (st) {
           if (st) { state.d.adminStats = st; if (state.view === 'admin') render(); else render(); }
@@ -260,10 +334,107 @@
     });
   }
 
+  /* ── first run ────────────────────────────── */
+  /* Everybody who joins before the first deadline lands here: no fixture, no
+     score, no form. The stats version of Home shows them a nought, a dash and
+     "the best anyone managed this week was 0", which reads as a broken app.
+     This is the screen instead, and at launch it is the one nearly everyone
+     sees first, so it carries the explanation the app otherwise never gives. */
+
+  /* The tiers are NOT fixed. Under ELITE_MIN_MEMBERS (20) the backend runs a
+     league without an Elite tier and the names shift up, so a small league is
+     Premier / Championship. New entries are placed in the LOWEST tier, and the
+     number who move is a fifth of the division (at least one, at most a third)
+     - not a fixed two. Everything here is read from the API where it exists,
+     and stated as the rule where it does not, so this screen never promises a
+     tier that will not appear or a cut line that does not apply. */
+  function pyramid() {
+    var d = state.d.division || {};
+    var tables = d.tables || [];
+    var elite = (d.division || {}).eliteMinMembers || 20;
+
+    /* Live tiers if the division has been drawn; otherwise the shape a league
+       of this size actually runs: Premier over Championship, Elite closed. */
+    var tiers = tables.length
+      ? tables.map(function (x) { return { name: x.name, mine: !!x.isMine, size: (x.standings || []).length }; })
+      : [{ name: 'Premier', mine: false, size: 0 }, { name: 'Championship', mine: false, size: 0 }];
+
+    var lowest = tiers.length - 1;
+    var rows = tiers.map(function (x, i) {
+      var here = tables.length ? x.mine : i === lowest;
+      var note = i === 0 ? 'The top of the pyramid'
+        : i === lowest ? 'New managers are placed here'
+        : 'Up one way, down the other';
+      return '<div class="pyr-row' + (here ? ' on' : '') + '">' +
+        '<div class="pyr-bar" style="width:' + (46 + i * 27) + '%">' +
+          '<b>' + esc(x.name) + '</b>' +
+          (x.size ? '<u>' + x.size + ' managers</u>' : (here ? '<u>You start here</u>' : '')) +
+        '</div><div class="pyr-note">' + esc(note) + '</div></div>';
+    }).join('');
+
+    return '<div class="pyr">' + rows +
+      '<div class="pyr-legend">' +
+        '<span class="up">A fifth of your division goes up</span>' +
+        '<span class="dn">A fifth goes down</span>' +
+        '<span class="ev">An Elite tier opens at ' + elite + ' managers</span>' +
+      '</div></div>';
+  }
+
+  function steps() {
+    var rows = [
+      ['Your division is drawn',
+       'At the deadline everyone entered is sorted into divisions of around ten. You are placed ' +
+       'with managers who joined around the same time, not against the whole platform.'],
+      ['One opponent a week',
+       'Your FPL score for the gameweek is your score here. Beat your opponent and you take three ' +
+       'points, draw and you take one. Hits come off, so a minus eight is a minus eight.'],
+      ['A cycle ends, then you move',
+       'A cycle runs until every division has played out its fixtures. The top of the table then ' +
+       'goes up a division and the bottom goes down, the draw is made again, and it starts over.']
+    ];
+    return '<ol class="steps">' + rows.map(function (r) {
+      return '<li><h4>' + esc(r[0]) + '</h4><p>' + esc(r[1]) + '</p></li>';
+    }).join('') + '</ol>';
+  }
+
+  function viewFirstRun() {
+    var s = state.d.summary || {}, me = state.d.me || {};
+    var gw = n(s.currentGameweek, null);
+    var band = bandTop('Clashd', s.team || me.displayName || 'Your team',
+      gw ? 'Your first division is drawn at the Gameweek ' + gw + ' deadline.'
+         : 'Your first division is drawn at the next deadline.', true);
+
+    var body = sec('How a season runs',
+      '<div class="fr">' +
+        '<div class="fr-pyr">' + pyramid() + '</div>' +
+        '<div class="fr-steps">' + steps() + '</div>' +
+      '</div>');
+
+    /* The one thing that can actually be wrong before kick-off, so it is the
+       only call to action on the page. */
+    if (s.linked === false) {
+      body += sec('Before the deadline',
+        inset('Link your FPL team', 'Your squad is not connected yet',
+          'Clashd reads your score straight from FPL, so nothing happens until your team is linked. ' +
+          'Open Profile and search for your team name.', '', 'hero'));
+    }
+
+    var all = state.d.leagues || [];
+    if (all.length) body += sec('You are entered in', all.map(leagueRow).join(''));
+
+    return { band: band, body: body, title: 'Home' };
+  }
+
   /* ── home ────────────────────────────────────────────────────── */
   function viewHome() {
     var s = state.d.summary || {}, p = state.d.plan || {}, a = state.d.analysis || {};
     var f = s.nextFixture || {}, m = p.match || {};
+
+    // Nothing has happened yet: no opponent, and not a single gameweek scored.
+    // Showing the stats layout here means a nought and a dash, so send them to
+    // the screen that explains the competition instead.
+    if (!f.opponent && !(s.pointsSeries || []).length) return viewFirstRun();
+
     var hits = n(s.hits, 0);
 
     /* the band is the fixture */
@@ -333,7 +504,8 @@
       var side = '';
       if (p.captain && p.captain.pick) {
         side += inset('Captain for gameweek ' + n(p.gameweek), p.captain.pick.name,
-          p.captain.pick.why || p.captain.reason || '', '', 'gold');
+          p.captain.pick.why || p.captain.reason || '', '',
+          p.captain.pick.team ? 'kit:' + p.captain.pick.team : '');
       }
       if (a.stakes && a.stakes.message) {
         side += '<div style="margin-top:14px">' +
@@ -371,11 +543,29 @@
     var usesTable = has(l.tablePosition);
     var pts = usesTable ? l.leaguePoints : l.points;
     var unit = usesTable ? 'league points' : unitFor(l, pts);
-    return '<div class="lg">' +
+    // This week's head-to-head in THIS competition. The backend works it out
+    // per league in two bulk queries and sends it on every summary; the web
+    // app has never drawn it, so the one thing a manager opens the page to see
+    // was the one thing missing.
+    var fx = l.fixture, board = '';
+    if (fx && fx.opponent) {
+      var live = fx.live && (has(fx.myScore) || has(fx.opponentScore));
+      board = '<div class="board' + (live ? ' live' : '') + '">' +
+        '<span class="t">' + esc(fx.opponent === 'Bye' ? 'Bye week' : fx.opponent) + '</span>' +
+        (live
+          ? '<span class="sc">' + n(fx.myScore, 0) + '</span>' +
+            '<span class="v">v</span>' +
+            '<span class="sc them">' + n(fx.opponentScore, 0) + '</span>'
+          : '<span class="gw">GW' + n(fx.gameweek) + '</span>') +
+      '</div>';
+    }
+
+    return '<div class="lg' + (board ? ' has-board' : '') + '">' +
       '<div class="place' + (Number(place) === 1 ? ' lead' : '') + '">' + ordinal(place) +
       '<small>of ' + n(of) + '</small>' + delta + '</div>' +
       '<div class="nm">' + esc(l.name) +
       (l.division ? '<em>' + esc(l.division) + ' division</em>' : '') + '</div>' +
+      board +
       '<div class="score"><b>' + n(pts) + '</b><span>' + esc(unit) + '</span></div>' +
       '</div>';
   }
@@ -441,6 +631,70 @@
   }
 
   /* ── leagues ─────────────────────────────────────────────────── */
+  /* ── the division table ──────────────────────────────────────────
+     The one screen the web app was missing. A league row tells you where you
+     finished; this tells you who you are playing and what the next result
+     does to you, which is the only reason anyone opens a table at all. */
+  function divisionTiers(d) {
+    var tables = d.tables || [];
+    if (tables.length < 2) return '';
+    var sel = state.tier;
+    var out = '<div class="tiers">';
+    if (d.division && d.division.eliteMinMembers && !tables.some(function (x) { return /elite/i.test(x.name); })) {
+      out += '<button class="tier locked" type="button" disabled>Elite' +
+             '<em>Opens at ' + n(d.division.eliteMinMembers) + ' managers</em></button>';
+    }
+    tables.forEach(function (x) {
+      var on = sel ? x.id === sel : x.isMine;
+      out += '<button class="tier' + (on ? ' on' : '') + '" type="button" data-tier="' + esc(x.id) + '">' +
+             esc(x.name) + '<em>' + n((x.standings || []).length) +
+             (x.isMine ? ' \u00b7 you' : '') + '</em></button>';
+    });
+    return out + '</div>';
+  }
+
+  function divisionTable(d) {
+    var tables = d.tables || [];
+    var t = null;
+    if (state.tier) t = tables.filter(function (x) { return x.id === state.tier; })[0];
+    if (!t) t = tables.filter(function (x) { return x.isMine; })[0] || tables[0];
+    if (!t) return '';
+
+    var rows = t.standings || [];
+    var tierNums = tables.map(function (x) { return x.tier; });
+    var isTop = t.tier === Math.min.apply(null, tierNums);
+    var isBottom = t.tier === Math.max.apply(null, tierNums);
+    var up = has(t.promotionPlaces) ? Number(t.promotionPlaces) : 2;
+    var down = has(t.relegationPlaces) ? Number(t.relegationPlaces) : 2;
+    var upAt = isTop ? 0 : up;
+    var downAt = isBottom ? -1 : rows.length - down;
+
+    var head = '<div class="dt-head"><i>#</i><b>Manager</b>' +
+      '<u>P</u><u>W</u><u>D</u><u>L</u><s>FPL</s><em>Pts</em></div>';
+
+    var body = '';
+    rows.forEach(function (r, i) {
+      if (upAt && i === upAt) body += '<div class="cut up"><span>Promotion</span></div>';
+      if (downAt > 0 && i === downAt) body += '<div class="cut dn"><span>Relegation</span></div>';
+      var zone = (upAt && i < upAt) ? ' z-up' : (downAt > 0 && i >= downAt) ? ' z-dn' : '';
+      var mine = (r.mine || r.entryId === d.myEntryId) ? ' me' : '';
+      body += '<div class="dt-row' + zone + mine + '">' +
+        '<i>' + n(r.position, i + 1) + '</i>' +
+        '<b>' + esc(r.team || r.name) + (r.team && r.name ? '<em>' + esc(r.name) + '</em>' : '') + '</b>' +
+        '<u>' + n(r.played, 0) + '</u><u>' + n(r.won, 0) + '</u>' +
+        '<u>' + n(r.drawn, 0) + '</u><u>' + n(r.lost, 0) + '</u>' +
+        '<s>' + n(r.totalPoints, 0) + '</s>' +
+        '<em>' + n(r.leaguePoints, 0) + '</em></div>';
+    });
+
+    var note = 'Pts is league points, three for a win and one for a draw. ' +
+      'Level on those is split by FPL points scored, which is the FPL column.';
+
+    return divisionTiers(d) +
+      '<div class="dt">' + head + body + '</div>' +
+      '<p class="dt-note">' + note + '</p>';
+  }
+
   function viewLeagues() {
     var s = state.d.summary || {}, all = state.d.leagues || [], a = state.d.analysis || {};
     var mine = s.leagues || [];
@@ -466,6 +720,14 @@
     }).length;
 
     var body = '';
+    var dv = state.d.division;
+    if (dv && (dv.tables || []).length) {
+      var mineT = (dv.tables || []).filter(function (x) { return x.isMine; })[0] || {};
+      body += sec(esc(mineT.name || 'Your division'), divisionTable(dv),
+        has(dv.division && dv.division.startGameweek)
+          ? 'GW' + dv.division.startGameweek + ' to GW' + dv.division.endGameweek
+          : 'One opponent a week');
+    }
     if (own.length) {
       body += sec('Clashd competitions', own.map(leagueRow).join(''),
         leading ? 'Leading ' + leading + ' of ' + own.length : 'Free to play, always');
@@ -554,21 +816,22 @@
 
     function playerRow(x) {
       var doubt = x.status && x.status !== 'a';
-      var bits = [x.team, x.fixture].filter(function (y) { return has(y); }).map(esc).join(' · ');
-      return '<tr><td class="pos">' + esc(x.position || '') + '</td>' +
-        '<td><span class="nm">' + esc(x.name) + '</span>' +
-        (bits ? '<span class="sub">' + bits + '</span>' : '') + '</td>' +
+      // Position moves in under the name so the first column can carry the kit,
+      // which is how the iOS app lists a squad. Same shape, same colours.
+      var bits = [x.position, x.team, x.fixture].filter(function (y) { return has(y); })
+        .map(esc).join(' · ');
+      return '<tr><td>' + who(x.name, bits, x.team) + '</td>' +
         '<td class="r">' + (doubt ? '<span class="tag-chip warn">Doubt</span>' : '') + '</td>' +
         '<td class="r"><span class="v">' + (has(x.xp) ? Number(x.xp).toFixed(1) : '—') + '</span></td></tr>';
     }
 
     var body = sec('Your eleven', table(
-      [{ t: '', w: '44px' }, { t: 'Player' }, { t: '', r: true }, { t: 'Forecast', r: true }],
+      [{ t: 'Player' }, { t: '', r: true }, { t: 'Forecast', r: true }],
       starters.map(playerRow).join('')));
 
     if (bench.length) {
       body += sec('Your bench', table(
-        [{ t: '', w: '44px' }, { t: 'Player' }, { t: '', r: true }, { t: 'Forecast', r: true }],
+        [{ t: 'Player' }, { t: '', r: true }, { t: 'Forecast', r: true }],
         bench.map(playerRow).join('')));
     }
 
@@ -719,8 +982,7 @@
 
     if (m.mine && m.mine.length) {
       function xpRow(x) {
-        return '<tr><td><span class="nm">' + esc(x.name) + '</span>' +
-          (x.fixture ? '<span class="sub">' + esc(x.fixture) + '</span>' : '') + '</td>' +
+        return '<tr><td>' + who(x.name, x.fixture ? esc(x.fixture) : '', x.team) + '</td>' +
           '<td class="r"><span class="v">' + n(x.xp) + '</span></td></tr>';
       }
       body += sec('What decides it',
@@ -737,8 +999,7 @@
         [{ t: 'Player' }, { t: '', r: true }, { t: 'Forecast', r: true }],
         cap.list.map(function (x) {
           var kind = x.tag === 'SAFE' ? 'good' : x.tag === 'GAIN' ? 'gain' : 'flat';
-          return '<tr><td><span class="nm">' + esc(x.name) + '</span>' +
-            (x.fixture ? '<span class="sub">' + esc(x.fixture) + '</span>' : '') + '</td>' +
+          return '<tr><td>' + who(x.name, x.fixture ? esc(x.fixture) : '', x.team) + '</td>' +
             '<td class="r">' + (x.tag ? '<span class="tag-chip ' + kind + '">' + esc(x.tag) + '</span>' : '') + '</td>' +
             '<td class="r"><span class="v">' + n(x.xp) + '</span></td></tr>';
         }).join('')), esc(cap.reason || ''));
@@ -791,9 +1052,9 @@
     var of = kind === 'above' ? (state.d.pack.window.above || 1)
            : kind === 'below' ? (state.d.pack.window.below || 1)
            : ((state.d.pack.window.above || 0) + (state.d.pack.window.below || 0)) || 1;
-    return '<tr><td><span class="nm">' + esc(x.name) + '</span>' +
-      '<span class="sub">' + esc(x.pos) + ' &middot; ' + esc(x.team) +
-      ' &middot; &pound;' + n(x.price) + 'm</span></td>' +
+    return '<tr><td>' + who(x.name,
+        esc(x.pos) + ' &middot; ' + esc(x.team) + ' &middot; &pound;' + n(x.price) + 'm',
+        x.team) + '</td>' +
       '<td class="own r">' + pips(count, of, kind === 'below') +
       '<span class="cnt">' + count + '/' + of + '</span></td>' +
       '<td class="r"><span class="v">' + n(x.xp) + '</span></td></tr>';
@@ -990,6 +1251,46 @@
         'Picking your aside from the web is the next thing we add.') +
       '</div></div>');
 
+    /* Where somebody actually goes to ask "what do I hold, and until when".
+       The entitlement is already loaded for the Analysis tab; Profile never
+       read it, so the one page about your account said nothing about the one
+       thing on it you can pay for. Sources come from services/entitlements:
+       PREVIEW while the free preview flag is on, TRIAL for the fortnight every
+       new account gets, COMP for an admin grant, APPLE or GOOGLE once bought,
+       CLUB when a league's pass covers you. */
+    var e = ent();
+    var SRC = {
+      PREVIEW: ['Open to everyone', 'Analysis is free for all managers while Clashd is in preview.'],
+      TRIAL:   ['Free trial', 'Every new account gets Analysis free for a fortnight.'],
+      COMP:    ['On the house', 'Access granted by Clashd.'],
+      APPLE:   ['Subscribed', 'Billed through the App Store. Manage it in your Apple account.'],
+      GOOGLE:  ['Subscribed', 'Billed through Google Play. Manage it in your Play account.'],
+      CLUB:    ['Club pass', 'Covered by a pass bought for one of your leagues.']
+    };
+    var src = SRC[e.source] || null;
+    var until = e.until ? new Date(e.until).toLocaleDateString('en-GB',
+      { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+
+    var state_ = e.pro
+      ? inset('Clashd Analysis', (src ? src[0] : 'Active'),
+          (src ? src[1] : '') +
+          // Only a real subscription renews. Telling somebody on a free
+          // fortnight that it "will not renew" reads like a cancellation.
+          (until
+            ? (e.source === 'APPLE' || e.source === 'GOOGLE'
+                ? ' Runs to ' + until + (e.willRenew ? ', then renews.' : ', and will not renew.')
+                : ' Runs to ' + until + '.')
+            : ''),
+          '', '')
+      : inset('Clashd Analysis', 'Not active',
+          'Subscribe in the Clashd app and it follows your account here.', '');
+
+    body += sec('What you hold', '<div class="two"><div>' + state_ + '</div><div>' +
+      ((s.leagues || []).length
+        ? lbl('Your competitions') + (s.leagues || []).map(leagueRow).join('')
+        : '') +
+      '</div></div>');
+
     if (notes && notes.length) {
       body += sec('Recent alerts', table(
         [{ t: 'Alert' }, { t: 'When', r: true }],
@@ -1051,6 +1352,21 @@
     if (a.q) q.push('q=' + encodeURIComponent(a.q));
     if (a.status) q.push('status=' + encodeURIComponent(a.status));
     return '?' + q.join('&');
+  }
+
+  /* The division is the product. It is a second-stage fetch because the
+     league id only exists once /api/leagues has landed, and a player should
+     never wait on it to see the rest of their gameweek. */
+  function loadDivision() {
+    var all = state.d.leagues || [];
+    var host = null;
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].joined !== false && all[i].division) { host = all[i]; break; }
+    }
+    if (!host || !host.id) return;
+    soft('/api/divisions/' + encodeURIComponent(host.id)).then(function (d) {
+      if (d && d.available !== false) { state.d.division = d; render(); }
+    });
   }
 
   function loadAdminUsers(keepFocus) {
@@ -1494,6 +1810,11 @@
     Array.prototype.forEach.call(document.querySelectorAll('.seg-toggle button'), function (b) {
       b.addEventListener('click', function () { state.mode = b.getAttribute('data-mode'); render(); });
     });
+    // Switching tier is how you see the division above and the one below -
+    // the pyramid only reads as a pyramid when you can look up and down it.
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tier]'), function (b) {
+      b.addEventListener('click', function () { state.tier = b.getAttribute('data-tier'); render(); });
+    });
     tick();
   }
 
@@ -1513,10 +1834,10 @@
 
   /* ── countdown, from the deadline the backend gives us ───────── */
   function tick() {
-    var p = state.d.plan || {};
-    var dl = p.deadline || window.CLASHD_DEADLINE;
-    var ms = new Date(dl).getTime() - Date.now();
-    if (!isFinite(ms)) return;
+    var at = nextDeadline();
+    var dEl0 = $('cDays');
+    if (at === null) { if (dEl0) dEl0.parentNode.parentNode.classList.add('hide'); return; }
+    var ms = at - Date.now();
     if (ms < 0) ms = 0;
     var mins = Math.floor(ms / 60000);
     var dEl = $('cDays'), hEl = $('cHrs'), mEl = $('cMin');
