@@ -1027,3 +1027,27 @@ img{max-width:100%}
 .rail-t.gold i{background:var(--gold);box-shadow:0 0 0 3px #E8B22E33}
 .rail-t.good i{background:var(--green)}
 .rail-t.bad i{background:var(--red)}
+
+/* The differential XI: the shirt names the club, so the club is not written
+   out as well. Two characters of text removed per player, twelve players. */
+.xi .p .who{display:flex;align-items:center;gap:8px;min-width:0}
+.xi .p .who .kit{flex:0 0 auto}
+.xi .p .who .nm{min-width:0}
+.xi .p .meta{margin-left:30px}
+
+/* The shortlist rows carry the shirt too, so the club comes out of the text. */
+.sl .r1{display:flex;align-items:center;gap:8px}
+.sl .r1 .kit{flex:0 0 auto}
+
+/* A headline that names a player shows his shirt beside the name. */
+.headline.with-kit{display:flex;align-items:flex-start;gap:16px}
+.headline.with-kit .kit{flex:0 0 auto;margin-top:3px}
+.headline .hl-t{min-width:0;flex:1}
+.headline.with-kit::after{left:56px}
+
+/* The same swap, bigger, where a transfer is the subject rather than a note. */
+.swap.big{gap:18px;justify-content:flex-start;margin:0 0 14px}
+.swap.big .sw-s{flex:0 0 auto;max-width:130px}
+.swap.big .sw-n{font-size:15px}
+.swap.big .sw-a{width:30px}
+.swap.big .sw-a::before{width:22px}

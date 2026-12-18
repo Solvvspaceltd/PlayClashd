@@ -749,7 +749,8 @@
     return rows.map(function (x, i) {
       var v = val(x);
       return '<div class="sl' + (i === 0 ? ' best' : '') + (kind === 'warn' ? ' warn' : '') + '">' +
-        '<div class="r1"><span class="nm">' + esc(x.name) + '</span>' +
+        '<div class="r1">' + (x.team ? kit(x.team, 20) : '') +
+        '<span class="nm">' + esc(x.name) + '</span>' +
         '<span class="meta">' + meta(x) + '</span>' +
         '<span class="val">' + (Math.round(v * 10) / 10) + '</span></div>' +
         '<div class="track"><i style="width:' + Math.max(3, v / top * 100).toFixed(0) + '%"></i></div>' +
@@ -1146,7 +1147,16 @@
     if (tr.best && tr.best.out && tr.best['in']) {
       body += sec('Transfers',
         '<div class="two"><div>' +
-          '<h3>' + esc(tr.best.out.name) + ' to ' + esc(tr.best['in'].name) + '</h3>' +
+          /* "Mateta to Wood" was the last place a player was named in prose
+             with no shirt. Same swap component Home uses, so a transfer looks
+             the same wherever it appears. */
+          '<div class="swap big">' +
+            '<div class="sw-s out">' + kit(tr.best.out.team, 46) +
+              '<div class="sw-n">' + esc(tr.best.out.name) + '</div></div>' +
+            '<div class="sw-a"></div>' +
+            '<div class="sw-s in">' + kit(tr.best['in'].team, 46) +
+              '<div class="sw-n">' + esc(tr.best['in'].name) + '</div></div>' +
+          '</div>' +
           '<p>Gains ' + n(tr.best.gain) + ' points over five gameweeks' +
           (has(tr.best.cost) ? ', costs ' + n(tr.best.cost) + 'm' : '') + '. ' +
           (has(tr.best.rivalsOwn) ? n(tr.best.rivalsOwn) + ' of your rivals already own him.' : '') + '</p>' +
@@ -1207,12 +1217,11 @@
 
     return '<div class="sig"><h4>' + esc(title) + '</h4><div class="why">' + esc(why) + '</div>' +
       (rule.said ? '<p class="tiny" style="margin-bottom:8px">' + esc(rule.said) + '</p>' : '') +
-      shortlist(rows, function (x) { return x.xp; },
-        'Forecast points, drawn against the best on this list',
+      shortlist(rows, function (x) { return x.xp; }, '',
         function (x) {
           var c = count(x);
           var show = rule.perRow || c !== rule.modal;
-          return esc(x.pos) + ' \u00B7 ' + esc(x.team) + (show ? ' \u00B7 ' + c + ' of ' + of : '');
+          return (x.pos ? esc(x.pos) : '') + (show ? (x.pos ? ' \u00B7 ' : '') + c + ' of ' + of : '');
         },
         kind === 'below' ? 'warn' : '') + '</div>';
   }
@@ -1236,17 +1245,20 @@
 
     /* The headline. Held back while the sample is thin: a bold claim off five
        squads reads as authority the data has not earned. */
-    if (p.headline && !thin) {
+    /* The headline names a player, so it shows his shirt. The server sends the
+       club on the headline for exactly this. */
+    if (p.headline) {
+      var hk = p.headline.team ? kit(p.headline.team, 40) : '';
+      var hBig = thin
+        ? esc(p.headline.player) + ' is the widest margin open to you.'
+        : esc(p.headline.message);
+      var hSub = thin
+        ? '<div class="sub"><span class="tag-chip gold">Small pack</span> ' +
+          above + ' above, ' + below + ' below. A pointer, not a verdict.</div>'
+        : '';
       body += sec('What would separate you',
-        '<div class="headline"><div class="big">' + esc(p.headline.message) + '</div></div>',
-        'Gameweek ' + n(p.gameweek));
-    } else if (p.headline) {
-      body += sec('What would separate you',
-        '<div class="headline"><div class="big">' + esc(p.headline.player) +
-        ' is the widest margin open to you.</div>' +
-        '<div class="sub">Measured against ' + above + ' manager' + (above === 1 ? '' : 's') +
-        ' above you and ' + below + ' below. That is a small pack, so read this as a pointer rather ' +
-        'than a verdict \u2014 it sharpens as Clashd grows.</div></div>',
+        '<div class="headline' + (hk ? ' with-kit' : '') + '">' + hk +
+        '<div class="hl-t"><div class="big">' + hBig + '</div>' + hSub + '</div></div>',
         'Gameweek ' + n(p.gameweek));
     }
 
@@ -1260,10 +1272,11 @@
       var list = xi[pos] || [];
       return '<div class="col">' + lbl(pos) + (list.length ? list.map(function (x, i) {
         return '<div class="p' + (i === 0 ? ' top' : '') + '">' +
-          '<span class="nm">' + esc(x.name) + '</span>' +
-          '<span class="meta"><span>' + esc(x.team) + '</span><b>' + n(x.xp) + '</b>' +
-          ((xiRule.perRow || x.ownedAbove !== xiRule.modal)
-            ? '<span>' + x.ownedAbove + ' of ' + (above || 1) + '</span>' : '') + '</span>' +
+          '<span class="who">' + kit(x.team, 22) +
+          '<span class="nm">' + esc(x.name) + '</span></span>' +
+          '<span class="meta"><b>' + n(x.xp) + '</b>' +
+            ((xiRule.perRow || x.ownedAbove !== xiRule.modal)
+              ? '<span>' + x.ownedAbove + ' of ' + (above || 1) + '</span>' : '') + '</span>' +
           '<div class="track" style="height:4px;background:var(--rule-2);margin-top:5px">' +
           '<i style="display:block;height:4px;width:' +
           Math.max(4, x.xp / xiTop * 100).toFixed(0) + '%;background:' +
@@ -1279,20 +1292,19 @@
         (xiRule.modal === 0
           ? 'None of the ' + above + ' managers above you own any of these.'
           : xiRule.modal + ' of the ' + above + ' above you own each of these.') +
-        '</div><div class="sub">Forecast points over the next six gameweeks, drawn against the ' +
-        'best available to you. Anyone they do own is marked.</div></div>';
+        '</div></div>';
     }
 
     body += sec('The differential eleven', xiSaid + '<div class="xi">' + cols + '</div>',
-      'Rare among those above you, forecast well');
+      'Forecast over six gameweeks \u00b7 rare among those above you');
 
     body += sec('Read in both directions',
       '<div class="three">' +
-      signal('Bleeding', 'The pack has him and you do not. Not clever, just costly \u2014 every week he returns you lose ground to almost everyone.', p.bleeding, 'pack') +
-      signal('Exposure', 'Common among those below you, not yours. This is how you get overtaken.', p.exposure, 'below') +
-      signal('Your ownership edge', 'Yours, owned by a quarter of the pack or fewer, and forecast above average for the position.', p.edge, 'pack') +
+      signal('Bleeding', 'They own him. You do not.', p.bleeding, 'pack') +
+      signal('Exposure', 'The chasers own him. You do not.', p.exposure, 'below') +
+      signal('Your ownership edge', 'Yours, rare, and performing.', p.edge, 'pack') +
       '</div>',
-      above + ' above &middot; ' + below + ' below');
+      above + ' above &middot; ' + below + ' below &middot; bars are forecast points');
 
     return { band: band, body: body, title: 'Analysis' };
   }
