@@ -492,7 +492,10 @@ section.tint,section.on-white{background:var(--tint)}
 .prose h2{font-size:24px;margin-top:38px;text-transform:none;letter-spacing:0}
 .prose h2:first-child{margin-top:0}
 .prose p{color:var(--dim);font-size:15.5px;margin-top:10px}
-.note-box{background:var(--tint);border-left:3px solid var(--green);border-radius:8px;padding:20px 22px;margin-top:28px}
+/* A notice in prose. Its device is a flat tint and nothing else - the edge
+   stripe it used to carry is the shape every generated template reaches for,
+   and the web app no longer uses it anywhere either. */
+.note-box{background:var(--tint);border-radius:8px;padding:22px 24px;margin-top:28px}
 .note-box h3{font-size:20px;text-transform:uppercase}
 
 /* ---------- footer ---------- */
