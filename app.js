@@ -1163,7 +1163,7 @@
       '<div class="three">' +
       signal('Bleeding', 'The pack has him and you do not. Not clever, just costly \u2014 every week he returns you lose ground to almost everyone.', p.bleeding, 'pack') +
       signal('Exposure', 'Common among those below you, not yours. This is how you get overtaken.', p.exposure, 'below') +
-      signal('Your edge', 'Already yours, and rare in the pack. You are ahead on these \u2014 hold or bank.', p.edge, 'pack') +
+      signal('Your ownership edge', 'Yours, owned by a quarter of the pack or fewer, and forecast above average for the position.', p.edge, 'pack') +
       '</div>',
       above + ' above &middot; ' + below + ' below');
 
@@ -1195,7 +1195,7 @@
         (lead.body ? '<p>' + esc(lead.body) + '</p>' : '') + '</div>';
     }
     left += '<div class="feed">' + clashd.slice(1).map(function (x) {
-      return '<div class="item"><div class="bar clashd"></div><div>' +
+      return '<div class="item"><div>' +
         '<div class="t">' + esc(x.title) + '</div>' +
         (x.body ? '<div class="b">' + esc(x.body) + '</div>' : '') +
         (x.createdAt ? '<div class="w">' + new Date(x.createdAt).toLocaleDateString('en-GB') + '</div>' : '') +
@@ -1206,12 +1206,16 @@
     /* Fitness news, ordered by how much it hurts: a ruled-out player first. */
     var right = '<div class="feed">' + fpl.slice(0, 18).map(function (x) {
       var c = has(x.chance) ? Number(x.chance) : null;
-      var bar = c === 0 ? 'out' : (c !== null && c < 100 ? 'doubt' : '');
       var tag = c === 0 ? 'Out' : c !== null && c < 100 ? c + '% chance' : '';
-      return '<div class="item"><div class="bar ' + bar + '"></div><div>' +
-        '<div class="t">' + esc(x.title) + '</div>' +
+      var tone = c === 0 ? 'warn' : (c !== null && c < 100 ? 'gold' : '');
+      var m = /^(.*?)\s*\(([A-Z]{3})\)\s*$/.exec(x.title || '');
+      var who_ = m ? m[1] : (x.title || '');
+      var team = m ? m[2] : '';
+      return '<div class="item' + (team ? ' kitted' : '') + '">' +
+        (team ? kit(team, 26) : '') + '<div>' +
+        '<div class="t">' + esc(who_) + '</div>' +
         (x.body ? '<div class="b">' + esc(x.body) + '</div>' : '') +
-        (tag ? '<div class="w">' + esc(tag) + '</div>' : '') +
+        (tag ? '<div class="w"><span class="tag-chip ' + tone + '">' + esc(tag) + '</span></div>' : '') +
         '</div></div>';
     }).join('') + '</div>';
 
@@ -1358,13 +1362,19 @@
      league id only exists once /api/leagues has landed, and a player should
      never wait on it to see the rest of their gameweek. */
   function loadDivision() {
-    var all = state.d.leagues || [];
+    /* The host league has to come from the SUMMARY, not from /api/leagues.
+       /api/leagues spreads the raw League row, and a division lives on the
+       Entry rather than the League - so there is no `division` field there and
+       this returned early every single time, which is why the table never
+       appeared. The summary's league objects carry both `division` and
+       `leagueId`, and /api/divisions takes a league id. */
+    var all = (state.d.summary || {}).leagues || [];
     var host = null;
     for (var i = 0; i < all.length; i++) {
-      if (all[i].joined !== false && all[i].division) { host = all[i]; break; }
+      if (all[i].division || has(all[i].tableTotal)) { host = all[i]; break; }
     }
-    if (!host || !host.id) return;
-    soft('/api/divisions/' + encodeURIComponent(host.id)).then(function (d) {
+    if (!host || !host.leagueId) return;
+    soft('/api/divisions/' + encodeURIComponent(host.leagueId)).then(function (d) {
       if (d && d.available !== false) { state.d.division = d; render(); }
     });
   }

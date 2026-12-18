@@ -548,10 +548,12 @@ img{max-width:100%}
 .lede-item p{font-size:15px;color:var(--mute);margin-top:8px;max-width:70ch}
 .feed .item{display:flex;gap:12px;padding:11px 0;border-top:1px solid var(--rule-2)}
 .feed .item:first-child{border-top:none}
-.feed .item .bar{width:3px;flex:0 0 3px;background:var(--rule);border-radius:2px}
-.feed .item .bar.clashd{background:var(--green)}
-.feed .item .bar.doubt{background:var(--gold)}
-.feed .item .bar.out{background:var(--red)}
+/* No marker bar. A fitness item is about a player, so it takes the shirt -
+   the same device every other player block uses - and the status that the
+   bar's colour used to carry is said in words on a chip instead. */
+.feed .item.kitted{align-items:flex-start}
+.feed .item .kit{flex:0 0 auto;margin-top:1px}
+.feed .item .w{margin-top:5px}
 .feed .item .t{font-weight:600;font-size:14.5px;line-height:1.25}
 .feed .item .b{font-size:13px;color:var(--mute);margin-top:2px;line-height:1.35}
 .feed .item .w{font-size:11.5px;color:var(--faint);margin-top:3px}
