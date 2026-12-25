@@ -1537,7 +1537,7 @@
 
   function loadAdminUser(id) {
     var a = adminState();
-    a.sel = id; a.detail = null; a.act = null; a.busy = true; a.err = null;
+    a.sel = id; a.detail = null; a.act = null; a.reset = null; a.resetCode = null; a.busy = true; a.err = null;
     render();
     return api('/api/admin/users/' + encodeURIComponent(id))
       .then(function (r) { a.detail = r; a.busy = false; render(); })
@@ -1551,6 +1551,19 @@
     return api('/api/admin/audit?perPage=60')
       .then(function (r) { a.audit = r; a.busy = false; render(); })
       .catch(function (e) { a.busy = false; a.err = e.message; render(); });
+  }
+
+  function issueResetCode(email) {
+    var a = adminState();
+    a.busy = true; a.err = null; a.msg = null;
+    render();
+    return api('/api/auth/reset/issue', { method: 'POST', body: { email: email } })
+      .then(function (r) {
+        a.busy = false; a.resetCode = r;
+        render();
+      }).catch(function (e) {
+        a.busy = false; a.err = e.message; render();
+      });
   }
 
   function applyStatus(id, status, reason, note, until) {
@@ -1676,6 +1689,36 @@
       '</div></div>';
   }
 
+  function adminResetPanel() {
+    var a = adminState();
+    var d = a.detail && a.detail.user;
+    if (!d) return '';
+    var who = d.priorDisplayName || d.displayName;
+
+    if (a.resetCode) {
+      return '<div class="adm-code">' +
+        lbl('One-time code for ' + who) +
+        '<b>' + esc(a.resetCode.code) + '</b>' +
+        '<p>Send this to them. It works once, and it expires in ' +
+        esc(String(a.resetCode.minutes)) + ' minutes. They open Clashd, tap ' +
+        'Forgot password, and enter their email, this code and a new password.</p>' +
+        '<div class="adm-btns">' +
+        '<button type="button" class="btn btn-ghost sm" data-adm-cancel="1">Done</button>' +
+        '</div></div>';
+    }
+
+    return '<div class="adm-act">' +
+      lbl('Password reset for ' + who) +
+      '<p>This gives you a one-time code to send them. It does not change their ' +
+      'password, and it cancels any code already outstanding on this account.</p>' +
+      '<div class="adm-btns">' +
+      '<button type="button" class="btn btn-main sm" data-adm-reset-go="1"' +
+      (a.busy ? ' disabled' : '') + '>' + esc(a.busy ? 'Working' : 'Issue a code') +
+      '</button>' +
+      '<button type="button" class="btn btn-ghost sm" data-adm-cancel="1">Cancel</button>' +
+      '</div></div>';
+  }
+
   function adminDetail() {
     var a = adminState();
     if (!a.sel) {
@@ -1724,6 +1767,7 @@
     /* actions */
     if (a.msg) out += '<div class="adm-msg">' + esc(a.msg) + '</div>';
     if (a.err) out += '<div class="adm-msg bad">' + esc(a.err) + '</div>';
+    if (a.reset) out += adminResetPanel();
 
     if (a.act) {
       out += adminActionPanel();
@@ -1745,6 +1789,12 @@
           (b[0] === 'ACTIVE' ? 'btn-main' : 'btn-ghost') + ' sm" data-adm-pick="' + b[0] + '">' +
           b[1] + '</button>';
       }).join('') + '</div>';
+    }
+
+    if (!a.act && !a.reset && d.status !== 'BLOCKED' && d.email) {
+      out += '<div class="adm-btns">' +
+        '<button type="button" class="btn btn-ghost sm" data-adm-reset="1">' +
+        'Issue a password reset code</button></div>';
     }
 
     /* their competitions */
@@ -1871,6 +1921,22 @@
       return;
     }
 
+    if (t.closest('[data-adm-reset-go]')) {
+      var ag = adminState();
+      var em = ag.detail && ag.detail.user && ag.detail.user.email;
+      if (!em) { ag.err = 'There is no email on that account.'; render(); return; }
+      issueResetCode(em);
+      return;
+    }
+
+    if (t.closest('[data-adm-reset]')) {
+      var ar = adminState();
+      ar.reset = true; ar.resetCode = null; ar.act = null;
+      ar.msg = null; ar.err = null;
+      render();
+      return;
+    }
+
     var pick = t.closest('[data-adm-pick]');
     if (pick) {
       var a4 = adminState();
@@ -1882,7 +1948,7 @@
 
     if (t.closest('[data-adm-cancel]')) {
       var a5 = adminState();
-      a5.act = null; a5.err = null;
+      a5.act = null; a5.err = null; a5.reset = null; a5.resetCode = null;
       render();
       return;
     }

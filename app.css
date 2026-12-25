@@ -1051,3 +1051,12 @@ img{max-width:100%}
 .swap.big .sw-n{font-size:15px}
 .swap.big .sw-a{width:30px}
 .swap.big .sw-a::before{width:22px}
+
+/* the one-time reset code: dark panel so the code itself carries the contrast */
+.adm-code{margin:16px 0 4px;padding:16px 18px;border-radius:8px;
+  background:var(--turf);border:1.5px solid var(--turf-2)}
+.adm-code .lbl{color:var(--on-2)}
+.adm-code b{display:block;margin:11px 0 13px;font-weight:700;
+  font-family:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:30px;letter-spacing:.07em;color:var(--gold);user-select:all}
+.adm-code p{margin:0;font-size:13.5px;line-height:1.55;color:var(--on)}
